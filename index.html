@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>공포의 저택 - Horror Game</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #000;
+            overflow: hidden;
+            cursor: none;
+        }
+        
+        #root {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        .game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: linear-gradient(180deg, #0a0a0a 0%, #1a1a1a 100%);
+        }
+        
+        .game-canvas {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .room {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: filter 0.3s;
+        }
+        
+        .vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle at center, transparent 20%, rgba(0,0,0,0.8) 100%);
+            z-index: 10;
+        }
+        
+        .flashlight {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,200,0.3) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 5;
+            transition: opacity 0.2s;
+        }
+        
+        .player {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: #4a90e2;
+            border-radius: 50%;
+            transition: all 0.1s;
+            z-index: 3;
+            box-shadow: 0 0 20px rgba(74, 144, 226, 0.5);
+        }
+        
+        .enemy {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: #ff4444;
+            border-radius: 50%;
+            transition: all 0.3s;
+            z-index: 2;
+            box-shadow: 0 0 30px rgba(255, 68, 68, 0.8);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .door {
+            position: absolute;
+            width: 60px;
+            height: 80px;
+            background: #8b4513;
+            border: 3px solid #654321;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 2;
+        }
+        
+        .door:hover {
+            background: #a0522d;
+            box-shadow: 0 0 20px rgba(139, 69, 19, 0.8);
+        }
+        
+        .door.locked {
+            background: #555;
+            border-color: #333;
+        }
+        
+        .item {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: #ffd700;
+            border-radius: 50%;
+            cursor: pointer;
+            z-index: 2;
+            animation: float 2s ease-in-out infinite;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .hiding-spot {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: #2c3e50;
+            border: 2px solid #34495e;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 2;
+            transition: all 0.3s;
+        }
+        
+        .hiding-spot:hover {
+            background: #34495e;
+            box-shadow: 0 0 20px rgba(52, 73, 94, 0.8);
+        }
+        
+        .hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #fff;
+            font-size: 16px;
+            z-index: 20;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 200px;
+        }
+        
+        .fear-meter {
+            margin-top: 10px;
+        }
+        
+        .meter-bar {
+            width: 200px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        
+        .meter-fill {
+            height: 100%;
+            transition: all 0.3s;
+            border-radius: 10px;
+        }
+        
+        .fear-fill {
+            background: linear-gradient(90deg, #ff4444, #cc0000);
+        }
+        
+        .battery-fill {
+            background: linear-gradient(90deg, #4CAF50, #45a049);
+        }
+        
+        .inventory {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            border-radius: 10px;
+            z-index: 20;
+        }
+        
+        .inventory-title {
+            color: #fff;
+            margin-bottom: 10px;
+        }
+        
+        .inventory-items {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .inventory-slot {
+            width: 50px;
+            height: 50px;
+            background: #333;
+            border: 2px solid #555;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffd700;
+            font-weight: bold;
+        }
+        
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.9);
+            color: #fff;
+            padding: 30px 50px;
+            border-radius: 10px;
+            font-size: 24px;
+            z-index: 100;
+            text-align: center;
+            animation: fadeIn 0.5s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 10px;
+            color: #fff;
+            z-index: 20;
+            font-size: 14px;
+        }
+        
+        .controls div {
+            margin: 5px 0;
+        }
+        
+        .game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            color: #fff;
+        }
+        
+        .game-over h1 {
+            font-size: 48px;
+            color: #ff4444;
+            margin-bottom: 20px;
+        }
+        
+        .game-over button {
+            margin-top: 30px;
+            padding: 15px 30px;
+            font-size: 18px;
+            background: #ff4444;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .game-over button:hover {
+            background: #cc0000;
+            transform: scale(1.05);
+        }
+        
+        .start-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 300;
+            color: #fff;
+        }
+        
+        .start-screen h1 {
+            font-size: 64px;
+            margin-bottom: 20px;
+            color: #ff4444;
+            text-shadow: 0 0 20px rgba(255, 68, 68, 0.8);
+        }
+        
+        .start-screen p {
+            font-size: 20px;
+            margin-bottom: 40px;
+            color: #ccc;
+        }
+        
+        .start-screen button {
+            padding: 20px 40px;
+            font-size: 24px;
+            background: #ff4444;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 30px rgba(255, 68, 68, 0.5);
+        }
+        
+        .start-screen button:hover {
+            background: #cc0000;
+            transform: scale(1.1);
+            box-shadow: 0 0 40px rgba(255, 68, 68, 0.8);
+        }
+        
+        .wall {
+            position: absolute;
+            background: #222;
+            border: 2px solid #111;
+        }
+        
+        .heartbeat {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            color: #ff4444;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 15;
+            animation: heartbeat 1s infinite;
+        }
+        
+        @keyframes heartbeat {
+            0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 0.3; transform: translate(-50%, -50%) scale(1.2); }
+        }
+        
+        .cursor {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background: #fff;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1000;
+            box-shadow: 0 0 10px #fff;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function HorrorGame() {
+            // 게임 상태
+            const [gameState, setGameState] = useState('start'); // start, playing, gameOver, victory
+            const [player, setPlayer] = useState({ x: 100, y: 100, hiding: false });
+            const [enemy, setEnemy] = useState({ x: 600, y: 400, state: 'patrol' });
+            const [fear, setFear] = useState(0);
+            const [battery, setBattery] = useState(100);
+            const [flashlightOn, setFlashlightOn] = useState(true);
+            const [inventory, setInventory] = useState([]);
+            const [message, setMessage] = useState('');
+            const [currentRoom, setCurrentRoom] = useState(1);
+            const [doors, setDoors] = useState([
+                { id: 1, x: 750, y: 250, locked: true, room: 1, toRoom: 2 },
+                { id: 2, x: 750, y: 250, locked: false, room: 2, toRoom: 3 }
+            ]);
+            const [items, setItems] = useState([
+                { id: 1, x: 200, y: 300, type: 'key', room: 1 },
+                { id: 2, x: 400, y: 200, type: 'battery', room: 2 },
+                { id: 3, x: 300, y: 450, type: 'key', room: 3 }
+            ]);
+            const [hidingSpots, setHidingSpots] = useState([
+                { id: 1, x: 50, y: 400, room: 1 },
+                { id: 2, x: 650, y: 100, room: 2 }
+            ]);
+            const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+            const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
+            
+            const gameLoopRef = useRef(null);
+            const keysPressed = useRef({});
+
+            // 게임 시작
+            const startGame = () => {
+                setGameState('playing');
+                setFear(0);
+                setBattery(100);
+                setInventory([]);
+                setPlayer({ x: 100, y: 100, hiding: false });
+                setCurrentRoom(1);
+            };
+
+            // 키보드 입력
+            useEffect(() => {
+                const handleKeyDown = (e) => {
+                    keysPressed.current[e.key.toLowerCase()] = true;
+                    
+                    if (e.key.toLowerCase() === 'f') {
+                        setFlashlightOn(prev => !prev);
+                    }
+                };
+                
+                const handleKeyUp = (e) => {
+                    keysPressed.current[e.key.toLowerCase()] = false;
+                };
+
+                const handleMouseMove = (e) => {
+                    setMousePos({ x: e.clientX, y: e.clientY });
+                    setCursorPos({ x: e.clientX, y: e.clientY });
+                };
+
+                window.addEventListener('keydown', handleKeyDown);
+                window.addEventListener('keyup', handleKeyUp);
+                window.addEventListener('mousemove', handleMouseMove);
+
+                return () => {
+                    window.removeEventListener('keydown', handleKeyDown);
+                    window.removeEventListener('keyup', handleKeyUp);
+                    window.removeEventListener('mousemove', handleMouseMove);
+                };
+            }, []);
+
+            // 게임 루프
+            useEffect(() => {
+                if (gameState !== 'playing') return;
+
+                gameLoopRef.current = setInterval(() => {
+                    // 플레이어 이동
+                    if (!player.hiding) {
+                        setPlayer(prev => {
+                            let newX = prev.x;
+                            let newY = prev.y;
+                            const speed = keysPressed.current['shift'] ? 5 : 3;
+
+                            if (keysPressed.current['w']) newY -= speed;
+                            if (keysPressed.current['s']) newY += speed;
+                            if (keysPressed.current['a']) newX -= speed;
+                            if (keysPressed.current['d']) newX += speed;
+
+                            // 화면 경계 체크
+                            newX = Math.max(20, Math.min(window.innerWidth - 60, newX));
+                            newY = Math.max(20, Math.min(window.innerHeight - 60, newY));
+
+                            return { ...prev, x: newX, y: newY };
+                        });
+                    }
+
+                    // 적 AI
+                    setEnemy(prev => {
+                        const dx = player.x - prev.x;
+                        const dy = player.y - prev.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+
+                        let newX = prev.x;
+                        let newY = prev.y;
+
+                        if (!player.hiding && distance < 300) {
+                            // 추적 모드
+                            const speed = 2;
+                            newX += (dx / distance) * speed;
+                            newY += (dy / distance) * speed;
+                            return { ...prev, x: newX, y: newY, state: 'chase' };
+                        } else {
+                            // 순찰 모드
+                            const patrolSpeed = 1;
+                            newX += Math.cos(Date.now() / 1000) * patrolSpeed;
+                            newY += Math.sin(Date.now() / 1000) * patrolSpeed;
+                            
+                            newX = Math.max(50, Math.min(window.innerWidth - 100, newX));
+                            newY = Math.max(50, Math.min(window.innerHeight - 100, newY));
+                            
+                            return { ...prev, x: newX, y: newY, state: 'patrol' };
+                        }
+                    });
+
+                    // 공포 수치 업데이트
+                    setFear(prev => {
+                        const dx = player.x - enemy.x;
+                        const dy = player.y - enemy.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+
+                        if (player.hiding) {
+                            return Math.max(0, prev - 2);
+                        } else if (distance < 200) {
+                            return Math.min(100, prev + 1);
+                        } else {
+                            return Math.max(0, prev - 0.5);
+                        }
+                    });
+
+                    // 배터리 소모
+                    if (flashlightOn) {
+                        setBattery(prev => Math.max(0, prev - 0.1));
+                    }
+
+                    // 게임 오버 체크
+                    const dx = player.x - enemy.x;
+                    const dy = player.y - enemy.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < 40 && !player.hiding) {
+                        setGameState('gameOver');
+                    }
+
+                    if (fear >= 100) {
+                        setGameState('gameOver');
+                    }
+
+                }, 1000 / 60); // 60 FPS
+
+                return () => {
+                    if (gameLoopRef.current) {
+                        clearInterval(gameLoopRef.current);
+                    }
+                };
+            }, [gameState, player, enemy, fear, flashlightOn]);
+
+            // 아이템 줍기
+            const pickupItem = (item) => {
+                if (item.room !== currentRoom) return;
+                
+                const dx = player.x - item.x;
+                const dy = player.y - item.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < 50) {
+                    setInventory(prev => [...prev, item.type]);
+                    setItems(prev => prev.filter(i => i.id !== item.id));
+                    
+                    if (item.type === 'battery') {
+                        setBattery(prev => Math.min(100, prev + 50));
+                        showMessage('배터리 획득! (+50%)');
+                    } else if (item.type === 'key') {
+                        showMessage('열쇠 획득!');
+                    }
+                }
+            };
+
+            // 문 열기
+            const openDoor = (door) => {
+                if (door.room !== currentRoom) return;
+                
+                const dx = player.x - door.x;
+                const dy = player.y - door.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < 60) {
+                    if (door.locked) {
+                        if (inventory.includes('key')) {
+                            setDoors(prev => prev.map(d => 
+                                d.id === door.id ? { ...d, locked: false } : d
+                            ));
+                            setInventory(prev => {
+                                const keyIndex = prev.indexOf('key');
+                                return [...prev.slice(0, keyIndex), ...prev.slice(keyIndex + 1)];
+                            });
+                            showMessage('문을 열었습니다!');
+                        } else {
+                            showMessage('잠겨있습니다. 열쇠가 필요합니다.');
+                        }
+                    } else {
+                        setCurrentRoom(door.toRoom);
+                        setPlayer(prev => ({ ...prev, x: 100, y: 100 }));
+                        
+                        if (door.toRoom === 3) {
+                            setGameState('victory');
+                        } else {
+                            showMessage(`방 ${door.toRoom}에 입장했습니다`);
+                        }
+                    }
+                }
+            };
+
+            // 숨기
+            const toggleHiding = (spot) => {
+                if (spot.room !== currentRoom) return;
+                
+                const dx = player.x - spot.x;
+                const dy = player.y - spot.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < 70) {
+                    setPlayer(prev => ({ ...prev, hiding: !prev.hiding }));
+                    showMessage(player.hiding ? '나왔습니다' : '숨었습니다');
+                }
+            };
+
+            // 메시지 표시
+            const showMessage = (msg) => {
+                setMessage(msg);
+                setTimeout(() => setMessage(''), 2000);
+            };
+
+            return (
+                <div className="game-container">
+                    {gameState === 'start' && (
+                        <div className="start-screen">
+                            <h1>👻 공포의 저택</h1>
+                            <p>저택에서 탈출하세요...</p>
+                            <p style={{fontSize: '14px', color: '#888', marginBottom: '20px'}}>
+                                WASD: 이동 | F: 손전등 | 클릭: 상호작용
+                            </p>
+                            <button onClick={startGame}>게임 시작</button>
+                        </div>
+                    )}
+
+                    {gameState === 'playing' && (
+                        <>
+                            <div className="game-canvas">
+                                <div className="room">
+                                    {/* 손전등 효과 */}
+                                    {flashlightOn && battery > 0 && (
+                                        <div 
+                                            className="flashlight"
+                                            style={{
+                                                left: mousePos.x - 150,
+                                                top: mousePos.y - 150,
+                                                opacity: battery / 100
+                                            }}
+                                        />
+                                    )}
+
+                                    {/* 플레이어 */}
+                                    <div 
+                                        className="player"
+                                        style={{
+                                            left: player.x,
+                                            top: player.y,
+                                            opacity: player.hiding ? 0.3 : 1
+                                        }}
+                                    />
+
+                                    {/* 적 (현재 방에만 표시) */}
+                                    {currentRoom === 1 && (
+                                        <div 
+                                            className="enemy"
+                                            style={{
+                                                left: enemy.x,
+                                                top: enemy.y
+                                            }}
+                                        />
+                                    )}
+
+                                    {/* 문들 */}
+                                    {doors.filter(d => d.room === currentRoom).map(door => (
+                                        <div
+                                            key={door.id}
+                                            className={`door ${door.locked ? 'locked' : ''}`}
+                                            style={{ left: door.x, top: door.y }}
+                                            onClick={() => openDoor(door)}
+                                        >
+                                            {door.locked ? '🔒' : '🚪'}
+                                        </div>
+                                    ))}
+
+                                    {/* 아이템들 */}
+                                    {items.filter(i => i.room === currentRoom).map(item => (
+                                        <div
+                                            key={item.id}
+                                            className="item"
+                                            style={{ left: item.x, top: item.y }}
+                                            onClick={() => pickupItem(item)}
+                                        >
+                                            {item.type === 'key' ? '🔑' : '🔋'}
+                                        </div>
+                                    ))}
+
+                                    {/* 숨는 장소들 */}
+                                    {hidingSpots.filter(s => s.room === currentRoom).map(spot => (
+                                        <div
+                                            key={spot.id}
+                                            className="hiding-spot"
+                                            style={{ left: spot.x, top: spot.y }}
+                                            onClick={() => toggleHiding(spot)}
+                                        >
+                                            🛏️
+                                        </div>
+                                    ))}
+
+                                    <div className="vignette" />
+                                    
+                                    {fear > 70 && (
+                                        <div className="heartbeat">💓</div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* HUD */}
+                            <div className="hud">
+                                <div>방 {currentRoom}/3</div>
+                                <div className="fear-meter">
+                                    <div>공포 수치: {Math.floor(fear)}%</div>
+                                    <div className="meter-bar">
+                                        <div 
+                                            className="meter-fill fear-fill"
+                                            style={{ width: `${fear}%` }}
+                                        />
+                                    </div>
+                                </div>
+                                <div className="fear-meter">
+                                    <div>배터리: {Math.floor(battery)}%</div>
+                                    <div className="meter-bar">
+                                        <div 
+                                            className="meter-fill battery-fill"
+                                            style={{ width: `${battery}%` }}
+                                        />
+                                    </div>
+                                </div>
+                                <div style={{marginTop: '10px'}}>
+                                    손전등: {flashlightOn ? '🔦 켜짐' : '⚫ 꺼짐'}
+                                </div>
+                                {player.hiding && (
+                                    <div style={{marginTop: '10px', color: '#4CAF50'}}>
+                                        🛏️ 숨는 중...
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* 인벤토리 */}
+                            <div className="inventory">
+                                <div className="inventory-title">인벤토리</div>
+                                <div className="inventory-items">
+                                    {[0, 1, 2, 3].map(i => (
+                                        <div key={i} className="inventory-slot">
+                                            {inventory[i] === 'key' ? '🔑' : 
+                                             inventory[i] === 'battery' ? '🔋' : ''}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* 조작법 */}
+                            <div className="controls">
+                                <div><strong>조작법:</strong></div>
+                                <div>W/A/S/D - 이동</div>
+                                <div>Shift - 달리기</div>
+                                <div>F - 손전등</div>
+                                <div>클릭 - 상호작용</div>
+                            </div>
+
+                            {/* 메시지 */}
+                            {message && (
+                                <div className="message">{message}</div>
+                            )}
+                        </>
+                    )}
+
+                    {gameState === 'gameOver' && (
+                        <div className="game-over">
+                            <h1>💀 GAME OVER</h1>
+                            <p>당신은 공포에 굴복했습니다...</p>
+                            <button onClick={startGame}>다시 시작</button>
+                        </div>
+                    )}
+
+                    {gameState === 'victory' && (
+                        <div className="game-over">
+                            <h1>🎉 탈출 성공!</h1>
+                            <p>저택에서 무사히 탈출했습니다!</p>
+                            <button onClick={startGame}>다시 플레이</button>
+                        </div>
+                    )}
+
+                    {/* 커스텀 커서 */}
+                    <div 
+                        className="cursor"
+                        style={{
+                            left: cursorPos.x,
+                            top: cursorPos.y
+                        }}
+                    />
+                </div>
+            );
+        }
+
+        ReactDOM.render(<HorrorGame />, document.getElementById('root'));
+    </script>
+</body>
+</html>
